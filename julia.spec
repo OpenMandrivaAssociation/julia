@@ -157,6 +157,16 @@ if [ "$(uname -m)" = aarch64 ]; then
 	echo 'CXXFLAGS+=-mno-outline-atomics' >> Make.user
 	sed -i 's/^LIBUNWIND_CFLAGS := /LIBUNWIND_CFLAGS := -mno-outline-atomics /' deps/unwind.mk
 fi
+# OpenSSL_jll still dlopens the OpenSSL 3 sonames. Cooker ships OpenSSL 4,
+# so stdlib precompile fails inside LibSSH2_jll unless these follow the
+# system library.
+ssl_soname=$(readelf -d %{_libdir}/libssl.so | awk '/SONAME/ { print $NF }' | tr -d '[]')
+crypto_soname=$(readelf -d %{_libdir}/libcrypto.so | awk '/SONAME/ { print $NF }' | tr -d '[]')
+test -n "$ssl_soname" -a -n "$crypto_soname"
+sed -i \
+	-e "s|libcrypto\.so\.3|${crypto_soname}|" \
+	-e "s|libssl\.so\.3|${ssl_soname}|" \
+	stdlib/OpenSSL_jll/src/OpenSSL_jll.jl
 
 %build
 export CC=%{__cc}

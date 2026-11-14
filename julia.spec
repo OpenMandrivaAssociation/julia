@@ -9,14 +9,14 @@
 %define devname %mklibname julia -d
 
 Name:		julia
-Version:	1.13.2
+Version:	1.13.4
 Release:	1
 Summary:	High-level, high-performance dynamic language for technical computing
 Group:		Development/Other
 # Julia is MIT; bundled SuiteSparse/GMP bits can be GPL when not using system copies
 License:	MIT and GPLv2+ and LGPLv2+
 Url:		https://julialang.org/
-# Full tarball includes LLVM 18.1.7+patches and other deps (ABF has no network)
+# Full tarball includes LLVM 20.1.8+patches and other deps (ABF has no network)
 Source0:	https://github.com/JuliaLang/julia/releases/download/v%{version}/julia-%{version}-full.tar.gz
 
 # Julia's libuv is a JuliaLang fork (SONAME 2 vs system libuv.so.1). Upstream

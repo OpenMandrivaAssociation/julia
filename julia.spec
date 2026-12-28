@@ -22,11 +22,12 @@ Source0:	https://github.com/JuliaLang/julia/releases/download/v%{version}/julia-
 # Julia's libuv is a JuliaLang fork (SONAME 2 vs system libuv.so.1). Upstream
 # says not to use the system library. Bundled libunwind is patched nongnu 1.8
 # with a Julia-only unw_ensure_tls (USE_SYSTEM_LIBUNWIND is broken). Cooker
-# nongnu libunwind also lives under %{_libdir}/libunwind because LLVM owns
-# the unprefixed soname. Keep the private copies, but do not advertise them
-# as satisfying other packages' libuv.so.2 / libunwind.so.8 dependencies.
-%global __provides_exclude ^lib(uv|unwind)\\.so
-%global __requires_exclude ^lib(uv|unwind)\\.so
+# nongnu libunwind also lives under %%{_libdir}/libunwind because LLVM owns
+# the unprefixed soname. libgit2 2.0 enlarges git_oid; Julia 1.13 dlopens
+# libgit2.so.1.9 from the bundled 1.9.8. Keep the private copies, but do not
+# advertise them as satisfying other packages' dependencies.
+%global __provides_exclude ^lib(uv|unwind|git2)\\.so
+%global __requires_exclude ^lib(uv|unwind|git2)\\.so
 
 BuildRequires:	make
 BuildRequires:	cmake
@@ -42,7 +43,6 @@ BuildRequires:	7zip
 BuildRequires:	desktop-file-utils
 BuildRequires:	pkgconfig(zlib)
 BuildRequires:	pkgconfig(libpcre2-8)
-BuildRequires:	pkgconfig(libgit2)
 BuildRequires:	pkgconfig(libssh2)
 BuildRequires:	pkgconfig(libnghttp2)
 BuildRequires:	pkgconfig(libcurl)
@@ -132,7 +132,7 @@ USE_SYSTEM_OPENSSL=1
 USE_SYSTEM_LIBSSH2=1
 USE_SYSTEM_NGHTTP2=1
 USE_SYSTEM_CURL=1
-USE_SYSTEM_LIBGIT2=1
+USE_SYSTEM_LIBGIT2=0
 USE_SYSTEM_PATCHELF=1
 USE_SYSTEM_LIBWHICH=0
 USE_SYSTEM_ZLIB=1
@@ -150,7 +150,7 @@ EOF
 sed -i '/^LLVM_CMAKE :=/a LLVM_CMAKE += -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_TESTS=OFF' deps/llvm.mk
 # Decide at build time (not SRPM parse). Clang 23 outline-atomics emit
 # __aarch64_ldadd*_acq_rel; bundled libunwind.so.8 is not linked to libatomic.
-# System nongnu libunwind lives in /usr/lib64/libunwind and cannot be used
+# System nongnu libunwind lives in %%{_prefix}/lib64/libunwind and cannot be used
 # as a drop-in (LLVM libunwind owns the unprefixed soname).
 if [ "$(uname -m)" = aarch64 ]; then
 	echo 'CFLAGS+=-mno-outline-atomics' >> Make.user
@@ -191,15 +191,15 @@ export CFLAGS="${CFLAGS:-} -Wno-error=c2y-extensions"
 
 # Julia installs public/private libs under prefix/lib and bakes
 # JL_SYSTEM_IMAGE_PATH=../lib/julia/sys.so. Keep that path via a symlink.
-if [ -d %{buildroot}/usr/lib ] && [ "%{_lib}" != "lib" ]; then
+if [ -d %{buildroot}%{_prefix}/lib ] && [ "%{_lib}" != "lib" ]; then
 	mkdir -p %{buildroot}%{_libdir}
-	cp -a %{buildroot}/usr/lib/. %{buildroot}%{_libdir}/
-	rm -rf %{buildroot}/usr/lib
-	mkdir -p %{buildroot}/usr/lib
-	ln -s ../%{_lib}/julia %{buildroot}/usr/lib/julia
-	ln -s ../%{_lib}/libjulia.so.%{version} %{buildroot}/usr/lib/libjulia.so.%{version}
-	ln -s ../%{_lib}/libjulia.so.%{major} %{buildroot}/usr/lib/libjulia.so.%{major}
-	ln -s ../%{_lib}/libjulia.so %{buildroot}/usr/lib/libjulia.so
+	cp -a %{buildroot}%{_prefix}/lib/. %{buildroot}%{_libdir}/
+	rm -rf %{buildroot}%{_prefix}/lib
+	mkdir -p %{buildroot}%{_prefix}/lib
+	ln -s ../%{_lib}/julia %{buildroot}%{_prefix}/lib/julia
+	ln -s ../%{_lib}/libjulia.so.%{version} %{buildroot}%{_prefix}/lib/libjulia.so.%{version}
+	ln -s ../%{_lib}/libjulia.so.%{major} %{buildroot}%{_prefix}/lib/libjulia.so.%{major}
+	ln -s ../%{_lib}/libjulia.so %{buildroot}%{_prefix}/lib/libjulia.so
 fi
 
 # Drop empty debug julia if the build did not request it
@@ -221,7 +221,7 @@ cp -a README.md NEWS.md %{buildroot}%{_docdir}/julia/ 2>/dev/null || :
 %license LICENSE.md
 %{_bindir}/julia
 %{_libdir}/julia/
-/usr/lib/julia
+%{_prefix}/lib/julia
 %{_libexecdir}/julia/
 %{_datadir}/julia/
 %{_docdir}/julia/
@@ -234,10 +234,10 @@ cp -a README.md NEWS.md %{buildroot}%{_docdir}/julia/ 2>/dev/null || :
 
 %files -n %{libname}
 %{_libdir}/libjulia.so.%{major}*
-/usr/lib/libjulia.so.%{major}
-/usr/lib/libjulia.so.%{version}
+%{_prefix}/lib/libjulia.so.%{major}
+%{_prefix}/lib/libjulia.so.%{version}
 
 %files -n %{devname}
 %{_libdir}/libjulia.so
-/usr/lib/libjulia.so
+%{_prefix}/lib/libjulia.so
 %{_includedir}/julia/
